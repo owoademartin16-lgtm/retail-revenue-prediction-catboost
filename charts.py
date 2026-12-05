@@ -7,22 +7,47 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from theme import (
-    AMBER,
-    BLUE,
     BORDER,
-    CORAL,
-    DIVISION_COLORS,
     FAINT,
-    GREEN,
     INK,
     MUTED,
-    PINK,
-    SALES_TYPE_COLORS,
-    TEAL,
-    VIOLET,
-    VIOLET_SOFT,
+    NAVY,
+    SUBTITLE,
     money,
 )
+
+# Original retail chart palette, kept independent from the dashboard chrome.
+VIOLET = "#6D28D9"
+VIOLET_SOFT = "#A78BFA"
+CORAL = "#F43F5E"
+TEAL = "#0D9488"
+AMBER = "#F59E0B"
+BLUE = "#2563EB"
+GREEN = "#16A34A"
+PINK = "#DB2777"
+ORANGE = "#FB7185"
+
+DIVISION_COLORS = {
+    "Scholar Footwear": VIOLET,
+    "Femme Footwear": CORAL,
+    "Junior Apparel": TEAL,
+}
+
+SALES_TYPE_COLORS = {
+    "Full Price": VIOLET,
+    "Promo": AMBER,
+    "Markdown Tier 1": BLUE,
+    "Markdown Tier 2": PINK,
+    "Clearance": CORAL,
+}
+
+CHANNEL_COLORS = {
+    "Online": BLUE,
+    "Channel Alpha": VIOLET,
+    "Channel Beta": TEAL,
+    "Channel Gamma": AMBER,
+    "Channel Delta": CORAL,
+}
 
 DIVISION_SUFFIX = {
     "Scholar Footwear": "S",
@@ -61,29 +86,42 @@ def style_figure(
         margin=dict(l=6, r=right_margin, t=10, b=6),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, sans-serif", color=MUTED, size=11),
-        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=BORDER, font=dict(color=INK, size=11)),
+        font=dict(family="Inter, -apple-system, sans-serif", color=SUBTITLE, size=11),
+        hoverlabel=dict(bgcolor=NAVY, bordercolor=NAVY, font=dict(color="#FBF8EF", size=11)),
         showlegend=showlegend,
-        legend=dict(orientation="h", y=1.12, x=0, font=dict(size=10)),
+        legend=dict(
+            orientation="v",
+            yanchor="bottom",
+            y=1.0,
+            xanchor="right",
+            x=1.0,
+            font=dict(size=10, color=MUTED),
+            bgcolor="rgba(255,255,255,0.94)",
+            bordercolor="rgba(227,218,202,0.9)",
+            borderwidth=1,
+            itemsizing="constant",
+            tracegroupgap=2,
+        ),
         hovermode="closest",
-        bargap=0.28,
+        bargap=0.42,
     )
     fig.update_xaxes(
         showgrid=False,
-        gridcolor="#F1F3F8",
         zeroline=False,
-        linecolor=BORDER,
+        linecolor="#C4CAD3",
+        ticks="outside",
+        tickcolor="#C4CAD3",
+        ticklen=3,
         tickfont=dict(size=10, color=MUTED),
-        title_font=dict(size=10, color=FAINT),
+        title_font=dict(size=10, color=MUTED),
         automargin=True,
     )
     fig.update_yaxes(
         showgrid=False,
-        gridcolor="#F1F3F8",
         zeroline=False,
-        linecolor=BORDER,
+        linecolor="rgba(0,0,0,0)",
         tickfont=dict(size=10, color=MUTED),
-        title_font=dict(size=10, color=FAINT),
+        title_font=dict(size=10, color=MUTED),
         automargin=True,
     )
     return fig
@@ -145,7 +183,7 @@ def monthly_revenue_chart(df: pd.DataFrame) -> go.Figure:
         tickangle=-35,
     )
     fig.update_yaxes(tickprefix="$", tickformat="~s")
-    return style_figure(fig, 342, showlegend=True)
+    return style_figure(fig, 195, showlegend=True)
 
 
 def weekly_revenue_chart(df: pd.DataFrame) -> go.Figure:
@@ -181,7 +219,7 @@ def weekly_revenue_chart(df: pd.DataFrame) -> go.Figure:
         arrowcolor=BLUE,
         ax=0,
         ay=-30,
-        font=dict(size=10, color=BLUE, family="Space Mono"),
+        font=dict(size=10, color=BLUE, family="IBM Plex Mono, monospace"),
         bgcolor="#FFFFFF",
         bordercolor="#BFDBFE",
         borderwidth=1,
@@ -240,7 +278,7 @@ def profit_bridge_chart(df: pd.DataFrame) -> go.Figure:
             y=[revenue, -cogs, profit],
             text=[money(revenue), money(-cogs), money(profit)],
             textposition="outside",
-            textfont=dict(size=11, color=INK, family="Space Mono"),
+            textfont=dict(size=11, color=INK, family="IBM Plex Mono, monospace"),
             connector=dict(line=dict(width=0)),
             increasing=dict(marker=dict(color=TEAL)),
             decreasing=dict(marker=dict(color=CORAL)),
@@ -255,7 +293,7 @@ def profit_bridge_chart(df: pd.DataFrame) -> go.Figure:
     )
     fig.update_yaxes(tickprefix="$", tickformat="~s")
     fig.update_xaxes(tickfont=dict(size=11, color=INK))
-    return style_figure(fig, 320)
+    return style_figure(fig, 205)
 
 
 def sales_type_chart(df: pd.DataFrame) -> go.Figure:
@@ -268,7 +306,7 @@ def sales_type_chart(df: pd.DataFrame) -> go.Figure:
         go.Pie(
             labels=counts.index,
             values=counts.values,
-            hole=0.68,
+            hole=0.72,
             sort=False,
             direction="clockwise",
             marker=dict(colors=colors, line=dict(color="#FFFFFF", width=2)),
@@ -278,20 +316,20 @@ def sales_type_chart(df: pd.DataFrame) -> go.Figure:
         )
     )
     fig.add_annotation(
-        text=f"<b>{len(df):,.0f}</b><br><span style='font-size:9px;color:{MUTED}'>receipts</span>",
+        text=f"<b>{len(df):,.0f}</b><br><span style='font-size:8px;color:{MUTED}'>receipts</span>",
         x=0.5,
         y=0.5,
         showarrow=False,
-        font=dict(family="Space Grotesk", size=24, color=INK),
+        font=dict(family="Inter, sans-serif", size=18, color=NAVY),
         align="center",
     )
     fig.update_layout(
-        height=320,
-        margin=dict(l=4, r=4, t=6, b=6),
+        height=195,
+        margin=dict(l=4, r=4, t=4, b=2),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         showlegend=True,
-        legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center", font=dict(size=10)),
+        legend=dict(orientation="h", y=-0.06, x=0.5, xanchor="center", font=dict(size=10)),
         font=dict(family="Inter, sans-serif", color=MUTED),
     )
     return fig
@@ -307,7 +345,7 @@ def division_chart(df: pd.DataFrame) -> go.Figure:
         go.Pie(
             labels=g.index,
             values=g.values,
-            hole=0.68,
+            hole=0.72,
             sort=False,
             direction="clockwise",
             marker=dict(colors=colors, line=dict(color="#FFFFFF", width=2)),
@@ -317,15 +355,58 @@ def division_chart(df: pd.DataFrame) -> go.Figure:
         )
     )
     fig.add_annotation(
-        text=f"<b>{money(g.sum())}</b><br><span style='font-size:9px;color:{MUTED}'>total revenue</span>",
+        text=f"<b>{money(g.sum())}</b><br><span style='font-size:8px;color:{MUTED}'>total revenue</span>",
         x=0.5,
         y=0.5,
         showarrow=False,
-        font=dict(family="Space Grotesk", size=22, color=INK),
+        font=dict(family="Inter, sans-serif", size=18, color=NAVY),
         align="center",
     )
     fig.update_layout(
-        height=320,
+        height=205,
+        margin=dict(l=4, r=4, t=6, b=6),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        showlegend=True,
+        legend=dict(orientation="h", y=-0.10, x=0.5, xanchor="center", font=dict(size=9.5)),
+        font=dict(family="Inter, sans-serif", color=MUTED),
+    )
+    return fig
+
+
+def channel_chart(df: pd.DataFrame) -> go.Figure:
+    g = (
+        df.groupby("Sales Channel", observed=True)["Revenue"]
+        .sum()
+        .sort_values(ascending=False)
+    )
+    if g.empty:
+        return blank_figure("No channel data in this slice")
+    palette = [VIOLET, CORAL, TEAL, AMBER, BLUE, PINK, VIOLET_SOFT]
+    colors = [CHANNEL_COLORS.get(k, palette[i % len(palette)]) for i, k in enumerate(g.index)]
+    fig = go.Figure(
+        go.Pie(
+            labels=g.index,
+            values=g.values,
+            hole=0.72,
+            sort=False,
+            direction="clockwise",
+            marker=dict(colors=colors, line=dict(color="#FFFFFF", width=2)),
+            textinfo="percent",
+            textfont=dict(size=11, color="#FFFFFF", family="Inter"),
+            hovertemplate="<b>%{label}</b><br>Total revenue %{value:$,.0f}<br>%{percent}<extra></extra>",
+        )
+    )
+    fig.add_annotation(
+        text=f"<b>{money(g.sum())}</b><br><span style='font-size:8px;color:{MUTED}'>total revenue</span>",
+        x=0.5,
+        y=0.5,
+        showarrow=False,
+        font=dict(family="Inter, sans-serif", size=18, color=NAVY),
+        align="center",
+    )
+    fig.update_layout(
+        height=205,
         margin=dict(l=4, r=4, t=6, b=6),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
@@ -424,10 +505,10 @@ def return_division_chart(df: pd.DataFrame) -> go.Figure:
         cliponaxis=False,
         hovertemplate="<b>%{y}</b><br>Lost profit %{x:$,.0f}<extra></extra>",
     )
-    fig.update_layout(barmode="group", showlegend=True)
+    fig.update_layout(barmode="group", showlegend=True, bargap=0.28, bargroupgap=0.12)
     fig.update_xaxes(tickprefix="$", tickformat="~s")
     fig.update_yaxes(tickfont=dict(size=11, color=INK), showgrid=False)
-    return style_figure(fig, 400, showlegend=True, right_margin=64)
+    return style_figure(fig, 340, showlegend=True, right_margin=56)
 
 
 def return_category_chart(df: pd.DataFrame, top_n: int = 8) -> go.Figure:
@@ -463,7 +544,7 @@ def return_category_chart(df: pd.DataFrame, top_n: int = 8) -> go.Figure:
     )
     fig.update_xaxes(tickprefix="$", tickformat="~s")
     fig.update_yaxes(tickfont=dict(size=11, color=INK), showgrid=False)
-    return style_figure(fig, 400, right_margin=64)
+    return style_figure(fig, 340, right_margin=56)
 
 
 def month_spotlight_chart(df: pd.DataFrame, month: pd.Timestamp) -> go.Figure:
@@ -544,9 +625,9 @@ def model_comparison_chart() -> go.Figure:
         row=1,
         col=2,
     )
-    fig.update_xaxes(range=[0.60, 1.00], tickformat=".2f", showgrid=True, gridcolor="#F1F3F8", row=1, col=1)
-    fig.update_xaxes(range=[0, 7200], tickprefix="$", tickformat=",.0f", showgrid=True, gridcolor="#F1F3F8", row=1, col=2)
-    fig.update_yaxes(showgrid=False, tickfont=dict(size=10.5, color=INK))
+    fig.update_xaxes(range=[0.60, 1.00], tickformat=".2f", showgrid=False, linecolor="rgba(0,0,0,0)", row=1, col=1)
+    fig.update_xaxes(range=[0, 7200], tickprefix="$", tickformat=",.0f", showgrid=False, linecolor="rgba(0,0,0,0)", row=1, col=2)
+    fig.update_yaxes(showgrid=False, tickfont=dict(size=10.5, color=INK), linecolor="rgba(0,0,0,0)")
     fig.update_layout(
         height=340,
         margin=dict(l=6, r=20, t=34, b=6),
@@ -558,7 +639,62 @@ def model_comparison_chart() -> go.Figure:
         hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=BORDER, font=dict(color=INK, size=11)),
     )
     for annotation in fig.layout.annotations:
-        annotation.font = dict(size=11, color=MUTED, family="Space Mono")
+        annotation.font = dict(size=11, color=MUTED, family="IBM Plex Mono, monospace")
+    return fig
+
+
+def entity_forecast_chart(hist: pd.Series, dates: list, preds: list[float], tail: int = 90) -> go.Figure:
+    h = hist.tail(tail)
+    fig = go.Figure()
+    fig.add_scatter(
+        x=h.index,
+        y=h.to_numpy(),
+        mode="lines",
+        name="Actual",
+        line=dict(color=VIOLET, width=2),
+        hovertemplate="<b>%{x|%d %b %Y}</b><br>Revenue %{y:$,.0f}<extra></extra>",
+    )
+    xs = [h.index[-1]] + list(dates)
+    ys = [float(h.iloc[-1])] + list(preds)
+    fig.add_scatter(
+        x=xs,
+        y=ys,
+        mode="lines+markers",
+        name="Forecast",
+        line=dict(color=AMBER, width=2, dash="dash"),
+        marker=dict(size=4, color=AMBER),
+        fill="tozeroy",
+        fillcolor="rgba(245, 158, 11, 0.08)",
+        hovertemplate="<b>%{x|%d %b %Y}</b><br>Forecast %{y:$,.0f}<extra></extra>",
+    )
+    fig.update_layout(
+        height=300,
+        margin=dict(l=6, r=16, t=10, b=6),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter, sans-serif", color=MUTED, size=11),
+        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor=BORDER, font=dict(color=INK, size=11)),
+        showlegend=True,
+        legend=dict(orientation="h", y=1.12, x=0, font=dict(size=10)),
+        hovermode="x unified",
+    )
+    fig.update_xaxes(
+        showgrid=False,
+        zeroline=False,
+        linecolor="rgba(0,0,0,0)",
+        tickfont=dict(size=10, color=MUTED),
+        tickformat="%d %b",
+        automargin=True,
+    )
+    fig.update_yaxes(
+        showgrid=False,
+        zeroline=False,
+        linecolor="rgba(0,0,0,0)",
+        tickfont=dict(size=10, color=MUTED),
+        tickprefix="$",
+        tickformat="~s",
+        automargin=True,
+    )
     return fig
 
 

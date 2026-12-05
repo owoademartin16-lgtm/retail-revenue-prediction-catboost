@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -26,6 +27,15 @@ st.set_page_config(
 DATA_PATH = Path(__file__).resolve().parent / "data" / "retail_sales_ml_apl.csv"
 DATE_FORMAT = "%d %b %Y"
 SALES_TYPE_ORDER = ["Full Price", "Promo", "Markdown Tier 1", "Markdown Tier 2", "Clearance"]
+
+SECTIONS = [
+    ("overview", "Overview"),
+    ("products", "Products"),
+    ("stores", "Stores"),
+    ("time", "Time"),
+    ("returns", "Returns"),
+    ("forecast", "Forecast"),
+]
 
 DEMAND_BANDS = [
     {
@@ -115,6 +125,11 @@ def make_defaults(df: pd.DataFrame) -> dict:
 def init_state(defaults: dict) -> None:
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
+    st.session_state.setdefault("active_section", "overview")
+
+
+def set_active_section(section: str) -> None:
+    st.session_state["active_section"] = section
 
 
 def resolve_dates(date_range, min_date: dt.date, max_date: dt.date) -> tuple[dt.date, dt.date]:
@@ -177,7 +192,7 @@ def trend_text(current: float, previous: float) -> str:
 
 def chart_card(title: str, subtitle: str, fig) -> None:
     with st.container(border=True):
-        theme.chart_header(title, subtitle)
+        theme.chart_header(title)
         st.plotly_chart(
             fig,
             use_container_width=True,
@@ -218,6 +233,28 @@ def render_sidebar(defaults: dict) -> tuple:
             </div>
             """
         )
+
+        active_section = st.session_state.get("active_section", "overview")
+        theme.md('<div class="sidebar-heading">Sections</div>')
+        section_icons = {
+            "overview": ":material/dashboard:",
+            "products": ":material/inventory_2:",
+            "stores": ":material/storefront:",
+            "time": ":material/schedule:",
+            "returns": ":material/assignment_return:",
+            "forecast": ":material/auto_graph:",
+        }
+        with st.container(key="section_nav"):
+            for key, label in SECTIONS:
+                st.button(
+                    label,
+                    key=f"nav_{key}",
+                    icon=section_icons[key],
+                    type="primary" if key == active_section else "secondary",
+                    width="stretch",
+                    on_click=set_active_section,
+                    args=(key,),
+                )
 
         if st.button("Reset filters", width="stretch"):
             for key, value in defaults.items():
@@ -288,71 +325,64 @@ def render_sidebar(defaults: dict) -> tuple:
 # ---------------------------------------------------------------------------
 def render_hero(filtered: pd.DataFrame, start_date: dt.date, end_date: dt.date, kpis: dict) -> None:
     records = len(filtered)
-
-    theme.md(
-        f"""
-        <div class="hero">
-          <div class="hero-kicker">retail intelligence / {start_date:{DATE_FORMAT}} to {end_date:{DATE_FORMAT}}</div>
-          <h1>Retail Sales Intelligence</h1>
-          <p>
-            Filter the receipts to see what sells, what stays, and what comes back.
-          </p>
-          <div class="hero-tags">
-            <span class="hero-tag"><b>{records:,}</b> receipts</span>
-            <span class="hero-tag"><b>{theme.money(kpis["revenue"])}</b> total revenue</span>
-            <span class="hero-tag"><b>{theme.percent(kpis["margin"])}</b> gross margin</span>
-            <span class="hero-tag"><b>{theme.percent(kpis["return_rate"])}</b> return rate</span>
-          </div>
-        </div>
-        """
+    theme.header(
+        "Retail <em>Sales</em> Intelligence",
+        "A clear view of revenue, margin, product mix and returns across the "
+        "current filter slice. Move from the headline totals into products, "
+        "stores, time and the next-day forecast.",
+        eyebrow="RETAIL INTELLIGENCE · SALES ANALYTICS",
+        meta=f"{start_date:{DATE_FORMAT}} – {end_date:{DATE_FORMAT}}",
+        pills=[
+            f"<b>{records:,}</b> receipts in scope",
+            f"<b>{theme.money(kpis['revenue'])}</b> total revenue",
+            f"<b>{theme.percent(kpis['margin'])}</b> gross margin",
+            f"<b>{theme.percent(kpis['return_rate'])}</b> return rate",
+        ],
     )
 
 
 def render_kpis(kpis: dict, revenue_trend: str) -> None:
-    cards = [
-        theme.kpi_card(
-            "Total revenue",
-            theme.money(kpis["revenue"]),
-            revenue_trend,
-            theme.VIOLET,
-        ),
-        theme.kpi_card(
-            "Gross profit",
-            theme.money(kpis["profit"]),
-            f"{theme.percent(kpis['margin'])} gross margin",
-            theme.TEAL,
-        ),
-        theme.kpi_card(
-            "Gross margin",
-            theme.percent(kpis["margin"]),
-            "Profit after cost of goods",
-            theme.BLUE,
-        ),
-        theme.kpi_card(
-            "Transactions",
-            f"{kpis['transactions']:,.0f}",
-            f"{kpis['units']:,.0f} units sold",
-            theme.AMBER,
-        ),
-        theme.kpi_card(
-            "Average order",
-            theme.money(kpis["aov"], compact=False, decimals=2),
-            f"Across {kpis['records']:,} receipts",
-            theme.CORAL,
-        ),
-        theme.kpi_card(
-            "Return rate",
-            theme.percent(kpis["return_rate"]),
-            f"{theme.money(kpis['returned_value'], compact=False)} returned",
-            theme.PINK,
-        ),
-    ]
-
-    for row in (cards[:3], cards[3:]):
-        cols = st.columns(3)
-        for col, card in zip(cols, row):
-            with col:
-                theme.md(card)
+    theme.kpis(
+        [
+            {
+                "label": "Total revenue",
+                "value": theme.money(kpis["revenue"]),
+                "sub": revenue_trend,
+                "accent": charts.VIOLET,
+            },
+            {
+                "label": "Gross profit",
+                "value": theme.money(kpis["profit"]),
+                "sub": f"{theme.percent(kpis['margin'])} gross margin",
+                "accent": charts.TEAL,
+            },
+            {
+                "label": "Gross margin",
+                "value": theme.percent(kpis["margin"]),
+                "sub": "Profit after cost of goods",
+                "accent": charts.BLUE,
+            },
+            {
+                "label": "Transactions",
+                "value": f"{kpis['transactions']:,.0f}",
+                "sub": f"{kpis['units']:,.0f} units sold",
+                "accent": charts.AMBER,
+            },
+            {
+                "label": "Average order",
+                "value": theme.money(kpis["aov"], compact=False, decimals=2),
+                "sub": f"Across {kpis['records']:,} receipts",
+                "accent": charts.PINK,
+            },
+            {
+                "label": "Return rate",
+                "value": theme.percent(kpis["return_rate"]),
+                "sub": f"{theme.money(kpis['returned_value'], compact=False)} returned",
+                "accent": charts.CORAL,
+            },
+        ],
+        columns=6,
+    )
 
 
 def calculate_kpis(filtered: pd.DataFrame) -> dict:
@@ -385,7 +415,7 @@ def render_overview(filtered: pd.DataFrame) -> None:
         "Monthly momentum, the cost bridge, and the mix that drives revenue.",
     )
 
-    left, right = st.columns([2.05, 1.0])
+    left, right = st.columns([1.9, 1.0])
     with left:
         chart_card(
             "Monthly revenue and gross profit",
@@ -399,40 +429,25 @@ def render_overview(filtered: pd.DataFrame) -> None:
             charts.sales_type_chart(filtered),
         )
 
-    left, right = st.columns([1.12, 1.0])
-    with left:
+    col1, col2, col3 = st.columns(3)
+    with col1:
         chart_card(
             "Revenue to profit bridge",
             "Total revenue, cost of goods, and the gross profit left behind.",
             charts.profit_bridge_chart(filtered),
         )
-    with right:
+    with col2:
         chart_card(
             "Division split",
-            "Revenue share by product division, based on total revenue in the current slice.",
+            "Revenue share by product division in the current slice.",
             charts.division_chart(filtered),
         )
-
-    by_category = filtered.groupby("Product Category", observed=True)["Revenue"].sum()
-    by_month = filtered.groupby("Month", observed=True)["Revenue"].sum()
-    top_category = by_category.idxmax() if not by_category.empty else "No category"
-    top_category_value = by_category.max() if not by_category.empty else 0.0
-    peak_month = by_month.idxmax() if not by_month.empty else None
-    peak_month_value = by_month.max() if not by_month.empty else 0.0
-    month_text = peak_month.strftime("%B %Y") if peak_month is not None else "No month"
-
-    theme.md(
-        f"""
-        <div class="insight">
-          <strong>{top_category}</strong> leads this slice with
-          {theme.money(top_category_value)} in total revenue.
-          <strong>{month_text}</strong> is the strongest month at
-          {theme.money(peak_month_value)}. Use the tabs to move from the
-          headline to products, stores, time and returns.
-        </div>
-        """
-    )
-
+    with col3:
+        chart_card(
+            "Channel mix",
+            "Revenue share by sales channel in the current slice.",
+            charts.channel_chart(filtered),
+        )
 
 def render_products(filtered: pd.DataFrame) -> None:
     theme.section(
@@ -443,7 +458,7 @@ def render_products(filtered: pd.DataFrame) -> None:
 
     chart_card(
         "Top categories by total revenue",
-        "Color marks the division: violet for Scholar, coral for Femme, teal for Junior.",
+        "Color marks the division: gold for Scholar, rose for Femme, teal for Junior.",
         charts.category_revenue_chart(filtered, top_n=10),
     )
 
@@ -688,81 +703,34 @@ def render_returns(filtered: pd.DataFrame) -> None:
     cols = st.columns(4)
     for col, (label, value, sub) in zip(cols, stats):
         with col:
-            mini_stat(label, value, sub)
+            with st.container(border=True):
+                mini_stat(label, value, sub)
 
     left, right = st.columns(2)
     with left:
         chart_card(
             "Returns by division",
-            "Returned revenue and lost profit, shown as positive amounts.",
+            "Returned revenue and lost profit by division.",
             charts.return_division_chart(filtered),
         )
     with right:
         chart_card(
             "Most returned categories",
-            "Top categories by returned revenue in the current filter.",
-            charts.return_category_chart(filtered, top_n=8),
+            "Top categories by returned revenue.",
+            charts.return_category_chart(filtered, top_n=6),
         )
 
-    totals = (
-        filtered.groupby("Product Category", observed=True)
-        .agg(
-            Receipts=("Is Return", "size"),
-            Revenue=("Revenue", "sum"),
-        )
-        .reset_index()
-    )
-    returned = (
-        returns.groupby("Product Category", observed=True)
-        .agg(
-            Returns=("Is Return", "size"),
-            Returned=("Sales Amount", lambda values: abs(values.sum())),
-            Lost=("Gross Profit", lambda values: abs(values.sum())),
-        )
-        .reset_index()
-    )
-    table = totals.merge(returned, on="Product Category", how="left").fillna(0)
-    table["Return rate"] = np.where(table["Receipts"] > 0, table["Returns"] / table["Receipts"] * 100, 0.0)
-    table = table.sort_values("Returned", ascending=False)
 
-    with st.container(border=True):
-        theme.chart_header(
-            "Return profile by category",
-            "Top 10 categories by returned revenue. Return rate compares returns with all receipts in that category.",
-        )
-        display = pd.DataFrame(
-            {
-                "Category": table["Product Category"].head(10),
-                "Returned revenue": format_money_table(table["Returned"].head(10)),
-                "Lost profit": format_money_table(table["Lost"].head(10)),
-                "Returns": table["Returns"].head(10).map(lambda v: f"{v:,.0f}"),
-                "Return rate": format_pct_table(table["Return rate"].head(10)),
-                "Total revenue": format_money_table(table["Revenue"].head(10)),
-            }
-        )
-        st.dataframe(display, hide_index=True, width="stretch")
-        st.caption(
-            "Return rows carry negative amounts in the CSV. The table shows the "
-            "absolute value removed."
-        )
-
-    top = table.iloc[0]
-    theme.md(
-        f"""
-        <div class="insight">
-          <strong>{top['Product Category']}</strong> accounts for the largest
-          returned value in this slice at {theme.money(top['Returned'])}.
-          Return rows removed {theme.money(returned_value, compact=False)} from
-          net sales and {theme.money(lost_profit_display, compact=False)} from
-          gross profit overall.
-        </div>
-        """
-    )
 
 
 @st.cache_resource(show_spinner=False)
 def get_model():
     return forecast.load_assets()
+
+
+@st.cache_resource(show_spinner=False)
+def get_entity_models():
+    return joblib.load(forecast.ENTITY_MODEL_PATH)
 
 
 def render_demand_bands(active_band: str | None = None) -> None:
@@ -986,6 +954,85 @@ def render_forecast(filtered: pd.DataFrame, full_df: pd.DataFrame) -> None:
             """
         )
 
+    # ---------------- Product & store level forecasts ----------------
+    st.markdown("#### Product & store forecasts")
+    theme.md(
+        '<div class="sidebar-note" style="margin-top:4px; margin-bottom:8px;">'
+        "Pooled CatBoost models forecast daily revenue per product or store. "
+        "Pick an entity and a horizon; lags are computed automatically from recent sales."
+        "</div>"
+    )
+
+    try:
+        bundles = get_entity_models()
+    except Exception as exc:
+        st.error(f"The entity forecast models could not be loaded: {exc}")
+        return
+
+    level = st.radio(
+        "Forecast level",
+        options=["Product", "Store"],
+        horizontal=True,
+        key="entity_level",
+    )
+    bundle = bundles[level.lower()]
+    key_col = bundle["key_col"]
+
+    available = set(filtered[key_col].dropna().unique())
+    options = [e for e in bundle["entities"] if e in available]
+    if not options:
+        options = bundle["entities"]
+    entity = st.selectbox("Entity", options=options, key=f"entity_{level}")
+    horizon = st.slider("Days ahead", min_value=1, max_value=14, value=7, key="entity_horizon")
+
+    filter_sig = st.session_state.get("filter_signature")
+    forecast_signature = (level, entity, horizon, filter_sig)
+    if st.button("Run entity forecast", type="primary") or (
+        st.session_state.get("entity_signature") == forecast_signature
+        and st.session_state.get("entity_result")
+    ):
+        src = filtered
+        hist = forecast.entity_history(src, key_col, entity)
+        if hist.empty:
+            hist = forecast.entity_history(full_df, key_col, entity)
+        src_dates = src["Transaction Date"]
+        full_idx = pd.date_range(src_dates.min(), src_dates.max(), freq="D")
+        hist = hist.reindex(full_idx, fill_value=0.0).sort_index()
+        start = hist.index.max() + pd.Timedelta(days=1)
+        days, preds = forecast.forecast_entity_horizon(
+            bundle, entity, hist, start, horizon
+        )
+        st.session_state["entity_signature"] = forecast_signature
+        st.session_state["entity_result"] = {
+            "level": level,
+            "entity": entity,
+            "key_col": key_col,
+            "hist": hist,
+            "days": days,
+            "preds": preds,
+        }
+
+    result = st.session_state.get("entity_result")
+    if result and result["entity"] == entity and result["level"] == level:
+        preds = result["preds"]
+        days = result["days"]
+        total = float(sum(preds))
+        avg = total / len(preds) if preds else 0.0
+        peak_i = int(np.argmax(preds)) if preds else 0
+        peak_day = pd.Timestamp(days[peak_i])
+        cols = st.columns(3)
+        with cols[0]:
+            mini_stat("Forecast total", theme.money(total), f"Next {len(preds)} days")
+        with cols[1]:
+            mini_stat("Average / day", theme.money(avg), f"{result['entity']}")
+        with cols[2]:
+            mini_stat("Peak day", peak_day.strftime("%d %b"), theme.money(preds[peak_i]))
+        chart_card(
+            f"{result['entity']} - actual vs forecast",
+            f"Violet line shows recent daily revenue; dashed amber line is the {len(preds)}-day forecast.",
+            charts.entity_forecast_chart(result["hist"], days, preds),
+        )
+
 
 # ---------------------------------------------------------------------------
 # App
@@ -1002,6 +1049,7 @@ def main() -> None:
     init_state(defaults)
 
     date_range, division, category, store, channel, sales_types, scope = render_sidebar(defaults)
+    active_section = st.session_state.get("active_section", "overview")
     start_date, end_date = resolve_dates(date_range, defaults["min_date"], defaults["max_date"])
     if end_date < start_date:
         start_date, end_date = end_date, start_date
@@ -1059,22 +1107,18 @@ def main() -> None:
     render_hero(filtered, start_date, end_date, kpis)
     render_kpis(kpis, trend_text(kpis["revenue"], previous_revenue))
 
-    tab_overview, tab_products, tab_stores, tab_time, tab_returns, tab_forecast = st.tabs(
-        ["Overview", "Products", "Stores", "Time", "Returns", "Forecast"]
-    )
-
-    with tab_overview:
-        render_overview(filtered)
-    with tab_products:
+    if active_section == "products":
         render_products(filtered)
-    with tab_stores:
+    elif active_section == "stores":
         render_stores(filtered)
-    with tab_time:
+    elif active_section == "time":
         render_time(filtered)
-    with tab_returns:
+    elif active_section == "returns":
         render_returns(filtered)
-    with tab_forecast:
+    elif active_section == "forecast":
         render_forecast(filtered, df)
+    else:
+        render_overview(filtered)
 
 
 if __name__ == "__main__":
